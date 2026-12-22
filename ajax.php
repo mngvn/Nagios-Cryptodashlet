@@ -6,7 +6,7 @@
  * │  CONFIGURATION — edit the two lines below    │
  * └──────────────────────────────────────────────┘
  */
-$apiKey  = "i7HsNIQpBNrPVfI0IV9klJiPfJCJBFSWIGFK03tVaqXYBqa6gGWojTo0rBui7vop";
+$apiKey  = "YOUR_NAGIOS_XI_API_KEY_HERE";
 $baseUrl = "http://192.168.164.12/nagiosxi/api/v1/objects";
 /*
  * No further edits needed below this line.
