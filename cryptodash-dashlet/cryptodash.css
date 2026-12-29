@@ -1,0 +1,61 @@
+.cryptodash {
+    --surface: #191919; --raised: #242424; --line: #383838;
+    --text: #efefef; --muted: #9c9c9c;
+    --price: #338ced; --up: #0aac23; --down: #eb6263;
+    --warning: #fbb315; --critical: #dc3c3d;
+    box-sizing: border-box; position: relative; width: 100%; height: 100%; min-height: 360px;
+    display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: hidden;
+    border-radius: 8px; background: var(--surface); color: var(--text);
+    font: 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.cryptodash-light {
+    --surface: #ffffff; --raised: #f4f4f4; --line: #dddddd;
+    --text: #191919; --muted: #666666;
+    --price: #257de0; --up: #006c10; --down: #c22f30;
+}
+.cryptodash * { box-sizing: border-box; }
+.cryptodash button {
+    font: inherit; color: inherit; background: none; border: 1px solid transparent;
+    border-radius: 6px; padding: 3px 8px; margin: 0; cursor: pointer; text-align: left;
+}
+.cryptodash button:hover { background: var(--raised); }
+.cryptodash button:focus-visible { outline: 2px solid var(--price); outline-offset: 1px; }
+.cryptodash button[aria-pressed="true"] { background: var(--raised); border-color: var(--line); }
+
+.cryptodash .cd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cryptodash .cd-title { font-size: 14px; font-weight: 600; }
+.cryptodash .cd-title span { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.cryptodash .cd-ranges { display: flex; gap: 2px; }
+
+.cryptodash .cd-coins { display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0; }
+.cryptodash .cd-coins button { flex: 1 0 112px; border-color: var(--line); padding: 6px 8px; }
+.cryptodash .cd-coins button[aria-pressed="true"] { border-color: var(--price); }
+.cryptodash .cd-coin-top { display: flex; justify-content: space-between; gap: 6px; }
+.cryptodash .cd-price { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cryptodash .cd-up { color: var(--up); }
+.cryptodash .cd-down { color: var(--down); }
+.cryptodash .cd-muted { color: var(--muted); }
+
+.cryptodash .cd-chart { flex: 1 1 160px; min-height: 130px; position: relative; }
+.cryptodash .cd-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cryptodash .cd-chart text { fill: var(--muted); font-size: 10px; }
+.cryptodash .cd-chart .cd-message { fill: var(--text); font-size: 12px; }
+.cryptodash .cd-tip {
+    position: absolute; pointer-events: none; z-index: 2; padding: 6px 8px; white-space: nowrap;
+    background: var(--raised); border: 1px solid var(--line); border-radius: 6px;
+}
+.cryptodash .cd-tip strong { display: block; font-variant-numeric: tabular-nums; }
+
+.cryptodash .cd-key { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.cryptodash .cd-tabs { display: flex; gap: 4px; flex-shrink: 0; }
+.cryptodash .cd-rows { flex: 0 1 130px; min-height: 60px; overflow: auto; border-top: 1px solid var(--line); }
+.cryptodash table { width: 100%; border-collapse: collapse; font-size: 11px; color: inherit; background: none; }
+.cryptodash th, .cryptodash td {
+    padding: 4px 8px 4px 0; text-align: left; white-space: nowrap; border: 0;
+    border-bottom: 1px solid var(--line); background: none; color: inherit;
+}
+.cryptodash th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 500; }
+.cryptodash td.cd-out { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.cryptodash td a { color: inherit; }
+.cryptodash .cd-note { padding: 10px 0; }
+.cryptodash .cd-foot { flex-shrink: 0; font-size: 11px; color: var(--muted); }
