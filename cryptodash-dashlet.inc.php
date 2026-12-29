@@ -70,9 +70,10 @@ function cryptodash_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args =
                         var url = '{$base_url}ajax.php?mode=getcontent&container={$id}&nsp={$nsp}';
                         jQuery('#{$id}').load(url);
                     }
+                    // Loaded once. ajax.php refreshes its own data every 60 seconds;
+                    // reloading the whole dashlet here as well added another of its
+                    // timers on every reload and reset the chosen coin to BTC.
                     loadCryptoDash_{$id}();
-                    // Auto-refresh every 60 seconds (ajax.php also has its own JS interval)
-                    setInterval(loadCryptoDash_{$id}, 60000);
                 })();
             </script>";
             break;
