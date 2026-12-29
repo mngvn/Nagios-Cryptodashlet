@@ -68,6 +68,8 @@ cover size (fit or actual), hover details and the NagVis menu bar.
 - Maps are listed from `/usr/local/nagvis/etc/maps` and opened under `/nagvis`. If yours
   differ, copy `config.sample.php` to `config.php` and change them.
 - If that folder is not readable by the web server, you can type the map's name instead.
+- If XI does not pass your choice on, the dashlet offers the list itself and remembers
+  your pick in that browser.
 - NagVis's own login and permissions decide who can open a map. The list of map names is
   not filtered, so anyone who can add the dashlet can see the names.
 

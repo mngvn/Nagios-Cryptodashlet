@@ -18,7 +18,7 @@ function cryptodash_dashlet_init()
 
     register_dashlet($name, array(
         DASHLET_NAME        => $name,
-        DASHLET_VERSION     => "2.0.0",
+        DASHLET_VERSION     => "2.0.1",
         DASHLET_DATE        => "2026-12-29",
         DASHLET_AUTHOR      => "Custom",
         DASHLET_DESCRIPTION => _("Live cryptocurrency prices alongside open Nagios XI warning and critical alerts."),
@@ -37,6 +37,7 @@ function cryptodash_dashlet_init()
 /** Saved dashlet settings with anything missing or invalid replaced by a default. */
 function cryptodash_settings($args)
 {
+    $args = is_object($args) ? (array) $args : $args;
     $args = is_array($args) ? $args : array();
     $get = function ($key, $allowed) use ($args) {
         return (isset($args[$key]) && in_array($args[$key], $allowed, true)) ? $args[$key] : $allowed[0];
@@ -52,8 +53,8 @@ function cryptodash_settings($args)
 
 function cryptodash_select($name, $label, $options, $current)
 {
-    $html = "<div class='form-group'><label for='cryptodash_{$name}'>{$label}</label><div>"
-          . "<select class='form-control' id='cryptodash_{$name}' name='{$name}'>";
+    $html = "<div class='form-group'><label for='{$name}'>{$label}</label><div>"
+          . "<select class='form-control' id='{$name}' name='{$name}'>";
     foreach ($options as $value => $text) {
         $html .= "<option value='{$value}'" . ($value === $current ? ' selected' : '') . ">{$text}</option>";
     }
@@ -67,8 +68,8 @@ function cryptodash_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args =
     switch ($mode) {
         case DASHLET_MODE_GETCONFIGHTML:
             // The first coin is the one charted when the dashlet opens.
-            return "<div class='form-group'><label for='cryptodash_coins'>" . _('Coins') . "</label><div>"
-                . "<input type='text' class='form-control' id='cryptodash_coins' name='coins' value='"
+            return "<div class='form-group'><label for='coins'>" . _('Coins') . "</label><div>"
+                . "<input type='text' class='form-control' id='coins' name='coins' value='"
                 . implode(',', $settings['coins']) . "'></div>"
                 . "<div style='max-width:320px;font-size:11px;'>" . _('Comma separated; the first is charted on load. Available:')
                 . ' ' . implode(', ', array_keys(cryptodash_coins())) . "</div></div>"
@@ -93,10 +94,10 @@ function cryptodash_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args =
                 'ajax'   => $base . 'ajax.php?nsp=' . urlencode(get_nagios_session_protector_id()),
                 'detail' => get_base_url() . 'includes/components/xicore/status.php?show=servicedetail',
             ), $hex);
-            $script = json_encode($base . 'cryptodash.js?v=2.0.0', $hex);
+            $script = json_encode($base . 'cryptodash.js?v=2.0.1', $hex);
             $mount = json_encode($id . '_cd', $hex);
 
-            return "<link rel='stylesheet' href='{$base}cryptodash.css?v=2.0.0'>
+            return "<link rel='stylesheet' href='{$base}cryptodash.css?v=2.0.1'>
             <div id='{$id}_cd' class='cryptodash cryptodash-{$settings['theme']}'></div>
             <script type='text/javascript'>
             (function () {

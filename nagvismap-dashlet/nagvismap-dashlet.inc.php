@@ -17,7 +17,7 @@ function nagvismap_dashlet_init()
 
     register_dashlet($name, array(
         DASHLET_NAME        => $name,
-        DASHLET_VERSION     => "1.0.0",
+        DASHLET_VERSION     => "1.0.1",
         DASHLET_DATE        => "2026-12-29",
         DASHLET_AUTHOR      => "Custom",
         DASHLET_DESCRIPTION => _("Shows a NagVis map of your choice. Add it once per map."),
@@ -79,6 +79,7 @@ function nagvismap_list($dir)
 
 function nagvismap_settings($args)
 {
+    $args = is_object($args) ? (array) $args : $args;
     $args = is_array($args) ? $args : array();
     $flag = function ($key, $default) use ($args) {
         return isset($args[$key]) ? ($args[$key] === '1' ? '1' : '0') : $default;
@@ -106,8 +107,8 @@ function nagvismap_esc($value)
 
 function nagvismap_select($name, $label, $options, $current)
 {
-    $html = "<div class='form-group'><label for='nagvismap_{$name}'>{$label}</label><div>"
-          . "<select class='form-control' id='nagvismap_{$name}' name='{$name}'>";
+    $html = "<div class='form-group'><label for='{$name}'>{$label}</label><div>"
+          . "<select class='form-control' id='{$name}' name='{$name}'>";
     foreach ($options as $value => $text) {
         $html .= "<option value='" . nagvismap_esc($value) . "'"
                . ((string) $value === $current ? ' selected' : '') . '>' . nagvismap_esc($text) . '</option>';
@@ -118,6 +119,64 @@ function nagvismap_select($name, $label, $options, $current)
 function nagvismap_message($text)
 {
     return "<div style='padding:16px;'>" . nagvismap_esc($text) . '</div>';
+}
+
+/** What XI passed as settings: names only, for the message when the map is missing. */
+function nagvismap_describe($args)
+{
+    if (is_object($args)) {
+        $args = (array) $args;
+    }
+    if (is_array($args)) {
+        return $args ? 'fields: ' . implode(', ', array_keys($args)) : 'an empty list';
+    }
+    return gettype($args);
+}
+
+/**
+ * Used when XI did not pass a map on: choose one inside the dashlet. The
+ * choice is remembered in this browser, per dashlet.
+ */
+function nagvismap_picker($config, $settings, $id, $args)
+{
+    $maps = nagvismap_list($config['maps_dir']);
+    if (!$maps) {
+        return nagvismap_message(_('No NagVis map chosen, and no maps can be listed. Check maps_dir in config.php.'));
+    }
+    $id = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $id);
+    $box = ($id === '' ? 'nagvismap' : $id) . '_nv';
+    $options = "<option value=''>" . _('Choose a NagVis map') . '</option>';
+    foreach ($maps as $name => $title) {
+        $url = nagvismap_url($config, array_merge($settings, array('map' => $name)));
+        $options .= "<option value='" . nagvismap_esc($name) . "' data-url='" . nagvismap_esc($url) . "'>"
+                  . nagvismap_esc($title) . '</option>';
+    }
+    $key = json_encode($box);
+
+    return "<div id='{$box}' style='display:flex;flex-direction:column;width:100%;height:100%;min-height:200px;'>"
+        . "<div style='padding:4px 8px;font-size:12px;'><select aria-label='" . _('NagVis map') . "' style='max-width:100%;'>{$options}</select></div>"
+        . "<div style='padding:4px 8px;font-size:12px;'>" . _('Nagios XI did not pass on the map chosen when this dashlet was added. Choose it here; this browser will remember it.')
+        . '<br><small>' . nagvismap_esc(sprintf(_('Received from XI: %s'), nagvismap_describe($args))) . '</small></div>'
+        . "<iframe title='" . _('NagVis map') . "' style='display:none;flex:1;width:100%;min-height:0;border:0;'></iframe></div>
+        <script type='text/javascript'>
+        (function () {
+            var box = document.getElementById({$key}), pick = box.querySelector('select');
+            var note = box.children[1], frame = box.querySelector('iframe');
+            function show() {
+                var url = pick.selectedIndex > 0 ? pick.options[pick.selectedIndex].getAttribute('data-url') : '';
+                note.style.display = url ? 'none' : '';
+                frame.style.display = url ? '' : 'none';
+                frame.src = url || 'about:blank';
+            }
+            pick.onchange = function () {
+                try { localStorage.setItem({$key}, pick.value); } catch (e) { /* storage blocked: lasts until reload */ }
+                show();
+            };
+            try { pick.value = localStorage.getItem({$key}) || ''; } catch (e) { /* storage blocked */ }
+            if (pick.selectedIndex < 0) { pick.selectedIndex = 0; }
+            show();
+        })();
+        </script>";
 }
 
 function nagvismap_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args = null)
@@ -136,8 +195,8 @@ function nagvismap_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args = 
                 $html = nagvismap_select('map', _('NagVis map'), $options, $settings['map']);
             } else {
                 // The list is a convenience: a name typed by hand works as well.
-                $html = "<div class='form-group'><label for='nagvismap_map'>" . _('NagVis map name') . "</label><div>"
-                      . "<input type='text' class='form-control' id='nagvismap_map' name='map' value='"
+                $html = "<div class='form-group'><label for='map'>" . _('NagVis map name') . "</label><div>"
+                      . "<input type='text' class='form-control' id='map' name='map' value='"
                       . nagvismap_esc($settings['map']) . "'></div><div style='max-width:320px;font-size:11px;'>"
                       . nagvismap_esc($maps === null
                           ? sprintf(_('Cannot read %s, so maps are not listed. Type the name, or fix maps_dir in config.php.'), $config['maps_dir'])
@@ -152,7 +211,7 @@ function nagvismap_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args = 
         case DASHLET_MODE_OUTBOARD:
         case DASHLET_MODE_INBOARD:
             if ($settings['map'] === '') {
-                return nagvismap_message(_('No NagVis map chosen. Remove this dashlet and add it again to pick one.'));
+                return nagvismap_picker($config, $settings, $id, $args);
             }
             $maps = nagvismap_list($config['maps_dir']);
             if ($maps !== null && !isset($maps[$settings['map']])) {

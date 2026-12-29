@@ -18,7 +18,7 @@ function cloudstatus_dashlet_init()
 
     register_dashlet($name, array(
         DASHLET_NAME        => $name,
-        DASHLET_VERSION     => "1.0.0",
+        DASHLET_VERSION     => "1.0.1",
         DASHLET_DATE        => "2026-12-29",
         DASHLET_AUTHOR      => "Custom",
         DASHLET_DESCRIPTION => _("Current outages at AWS, Google Cloud, Azure and other large service providers."),
@@ -37,6 +37,7 @@ function cloudstatus_dashlet_init()
 /** Saved dashlet settings with anything missing or invalid replaced by a default. */
 function cloudstatus_settings($args, $providers)
 {
+    $args = is_object($args) ? (array) $args : $args;
     $args = is_array($args) ? $args : array();
     $keys = cloudstatus_parse_keys(isset($args['providers']) ? $args['providers'] : '', $providers);
     return array(
@@ -49,8 +50,8 @@ function cloudstatus_settings($args, $providers)
 
 function cloudstatus_select($name, $label, $options, $current)
 {
-    $html = "<div class='form-group'><label for='cloudstatus_{$name}'>{$label}</label><div>"
-          . "<select class='form-control' id='cloudstatus_{$name}' name='{$name}'>";
+    $html = "<div class='form-group'><label for='{$name}'>{$label}</label><div>"
+          . "<select class='form-control' id='{$name}' name='{$name}'>";
     foreach ($options as $value => $text) {
         $html .= "<option value='{$value}'" . ($value === $current ? ' selected' : '') . ">{$text}</option>";
     }
@@ -64,13 +65,13 @@ function cloudstatus_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args 
 
     switch ($mode) {
         case DASHLET_MODE_GETCONFIGHTML:
-            return "<div class='form-group'><label for='cloudstatus_providers'>" . _('Providers') . "</label><div>"
-                . "<input type='text' class='form-control' id='cloudstatus_providers' name='providers' value='"
+            return "<div class='form-group'><label for='providers'>" . _('Providers') . "</label><div>"
+                . "<input type='text' class='form-control' id='providers' name='providers' value='"
                 . implode(',', $settings['providers']) . "'></div>"
                 . "<div style='max-width:320px;font-size:11px;'>" . _('Comma separated, in display order. Available:')
                 . ' ' . implode(', ', array_keys($providers)) . "</div></div>"
-                . "<div class='form-group'><label for='cloudstatus_regions'>" . _('AWS regions') . "</label><div>"
-                . "<input type='text' class='form-control' id='cloudstatus_regions' name='regions' value='"
+                . "<div class='form-group'><label for='regions'>" . _('AWS regions') . "</label><div>"
+                . "<input type='text' class='form-control' id='regions' name='regions' value='"
                 . implode(',', $settings['regions']) . "' placeholder='us-east-1,eu-west-1'></div>"
                 . "<div style='max-width:320px;font-size:11px;'>" . _('Only the regions you use. Empty shows every region.') . "</div></div>"
                 . cloudstatus_select('show', _('Show'), array(
@@ -94,10 +95,10 @@ function cloudstatus_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args 
                     'regions' => implode(',', $settings['regions']),
                 ), '', '&'),
             ), $hex);
-            $script = json_encode($base . 'cloudstatus.js?v=1.0.0', $hex);
+            $script = json_encode($base . 'cloudstatus.js?v=1.0.1', $hex);
             $mount = json_encode($id . '_cs', $hex);
 
-            return "<link rel='stylesheet' href='{$base}cloudstatus.css?v=1.0.0'>
+            return "<link rel='stylesheet' href='{$base}cloudstatus.css?v=1.0.1'>
             <div id='{$id}_cs' class='cloudstatus cloudstatus-{$settings['theme']}'></div>
             <script type='text/javascript'>
             (function () {
