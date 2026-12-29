@@ -178,5 +178,13 @@ foreach (array('cryptodash', 'cloudstatus', 'nagvismap') as $d) {
     }
 }
 
+foreach (array('cryptodash', 'cloudstatus', 'nagvismap') as $d) {
+    preg_match_all("/ id='([^']*)' name='([^']*)'/", call_user_func($d . '_dashlet_func', DASHLET_MODE_GETCONFIGHTML), $m);
+    check("$d settings: every id equals its name", $m[1] && $m[1] === $m[2], true);
+}
+$html = nagvismap_dashlet_func(DASHLET_MODE_INBOARD, 'x', array('other' => 'secret'));
+check('missing map offers a picker', array(strpos($html, "value='datacentre'") !== false, strpos($html, 'fields: other') !== false, strpos($html, 'secret')), array(true, true, false));
+check('settings may arrive as an object', nagvismap_settings((object) array('map' => 'dc1'))['map'], 'dc1');
+
 echo $failures ? "\n$failures failed\n" : "\nAll passed\n";
 exit($failures ? 1 : 0);
