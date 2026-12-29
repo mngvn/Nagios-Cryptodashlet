@@ -70,6 +70,8 @@ cover size (fit or actual), hover details and the NagVis menu bar.
 - If that folder is not readable by the web server, you can type the map's name instead.
 - If XI does not pass your choice on, the dashlet offers the list itself and remembers
   your pick in that browser.
+- "Fit" scales the whole map, pop-ups included, and follows the dashlet's size. If
+  `nagvis_url` is on another host, the browser blocks this and the map is fitted only once.
 - NagVis's own login and permissions decide who can open a map. The list of map names is
   not filtered, so anyone who can add the dashlet can see the names.
 

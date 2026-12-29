@@ -17,7 +17,7 @@ function nagvismap_dashlet_init()
 
     register_dashlet($name, array(
         DASHLET_NAME        => $name,
-        DASHLET_VERSION     => "1.0.1",
+        DASHLET_VERSION     => "1.1.0",
         DASHLET_DATE        => "2026-12-29",
         DASHLET_AUTHOR      => "Custom",
         DASHLET_DESCRIPTION => _("Shows a NagVis map of your choice. Add it once per map."),
@@ -96,7 +96,7 @@ function nagvismap_url($config, $settings)
 {
     return rtrim($config['nagvis_url'], '/') . '/frontend/nagvis-js/index.php?' . http_build_query(array(
         'mod' => 'Map', 'act' => 'view', 'show' => $settings['map'],
-        'header_menu' => $settings['header'], 'hover_menu' => $settings['hover'], 'zoom' => $settings['zoom'],
+        'header_menu' => $settings['header'], 'hover_menu' => $settings['hover'], 'zoom' => '100',
     ), '', '&');
 }
 
@@ -121,6 +121,32 @@ function nagvismap_message($text)
     return "<div style='padding:16px;'>" . nagvismap_esc($text) . '</div>';
 }
 
+/** The dashlet's box: a header line and the map. nagvismap.js loads the map and fits it. */
+function nagvismap_frame($id, $head, $note, $url, $settings, $title)
+{
+    $id = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $id);
+    $box = ($id === '' ? 'nagvismap' : $id) . '_nv';
+    $hex = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+    $mount = json_encode($box, $hex);
+    $options = json_encode(array('url' => $url, 'fit' => $settings['zoom'] === 'fill'), $hex);
+    $script = json_encode(get_base_url() . 'includes/dashlets/nagvismap-dashlet/nagvismap.js?v=1.1.0', $hex);
+
+    return "<div id='{$box}' style='display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;'>"
+        . "<div style='display:flex;flex:none;justify-content:space-between;gap:12px;padding:4px 8px;font-size:12px;'>{$head}</div>{$note}"
+        . "<div class='nv-stage' style='position:relative;flex:1;min-height:0;overflow:hidden;'>"
+        . "<iframe title='" . nagvismap_esc($title) . "' style='position:absolute;top:0;left:0;width:100%;height:100%;border:0;transform-origin:0 0;'></iframe></div></div>
+        <script type='text/javascript'>
+        (function () {
+            function go() { window.NagVisMap.mount({$mount}, {$options}); }
+            if (window.NagVisMap) { go(); return; }
+            var s = document.createElement('script');
+            s.src = {$script};
+            s.onload = go;
+            document.head.appendChild(s);
+        })();
+        </script>";
+}
+
 /** What XI passed as settings: names only, for the message when the map is missing. */
 function nagvismap_describe($args)
 {
@@ -143,40 +169,17 @@ function nagvismap_picker($config, $settings, $id, $args)
     if (!$maps) {
         return nagvismap_message(_('No NagVis map chosen, and no maps can be listed. Check maps_dir in config.php.'));
     }
-    $id = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $id);
-    $box = ($id === '' ? 'nagvismap' : $id) . '_nv';
     $options = "<option value=''>" . _('Choose a NagVis map') . '</option>';
     foreach ($maps as $name => $title) {
         $url = nagvismap_url($config, array_merge($settings, array('map' => $name)));
         $options .= "<option value='" . nagvismap_esc($name) . "' data-url='" . nagvismap_esc($url) . "'>"
                   . nagvismap_esc($title) . '</option>';
     }
-    $key = json_encode($box);
-
-    return "<div id='{$box}' style='display:flex;flex-direction:column;width:100%;height:100%;min-height:200px;'>"
-        . "<div style='padding:4px 8px;font-size:12px;'><select aria-label='" . _('NagVis map') . "' style='max-width:100%;'>{$options}</select></div>"
-        . "<div style='padding:4px 8px;font-size:12px;'>" . _('Nagios XI did not pass on the map chosen when this dashlet was added. Choose it here; this browser will remember it.')
-        . '<br><small>' . nagvismap_esc(sprintf(_('Received from XI: %s'), nagvismap_describe($args))) . '</small></div>'
-        . "<iframe title='" . _('NagVis map') . "' style='display:none;flex:1;width:100%;min-height:0;border:0;'></iframe></div>
-        <script type='text/javascript'>
-        (function () {
-            var box = document.getElementById({$key}), pick = box.querySelector('select');
-            var note = box.children[1], frame = box.querySelector('iframe');
-            function show() {
-                var url = pick.selectedIndex > 0 ? pick.options[pick.selectedIndex].getAttribute('data-url') : '';
-                note.style.display = url ? 'none' : '';
-                frame.style.display = url ? '' : 'none';
-                frame.src = url || 'about:blank';
-            }
-            pick.onchange = function () {
-                try { localStorage.setItem({$key}, pick.value); } catch (e) { /* storage blocked: lasts until reload */ }
-                show();
-            };
-            try { pick.value = localStorage.getItem({$key}) || ''; } catch (e) { /* storage blocked */ }
-            if (pick.selectedIndex < 0) { pick.selectedIndex = 0; }
-            show();
-        })();
-        </script>";
+    $head = "<select aria-label='" . _('NagVis map') . "' style='max-width:100%;'>{$options}</select>";
+    $note = "<div class='nv-note' style='padding:4px 8px;font-size:12px;'>"
+          . _('Nagios XI did not pass on the map chosen when this dashlet was added. Choose it here; this browser will remember it.')
+          . '<br><small>' . nagvismap_esc(sprintf(_('Received from XI: %s'), nagvismap_describe($args))) . '</small></div>';
+    return nagvismap_frame($id, $head, $note, '', $settings, _('NagVis map'));
 }
 
 function nagvismap_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args = null)
@@ -218,15 +221,12 @@ function nagvismap_dashlet_func($mode = DASHLET_MODE_PREVIEW, $id = "", $args = 
                 return nagvismap_message(sprintf(_('The NagVis map "%s" no longer exists.'), $settings['map']));
             }
             $title = isset($maps[$settings['map']]) ? $maps[$settings['map']] : $settings['map'];
-            $url = nagvismap_esc(nagvismap_url($config, $settings));
+            $url = nagvismap_url($config, $settings);
 
             // NagVis refreshes the states itself and applies its own permissions.
-            return "<div style='display:flex;flex-direction:column;width:100%;height:100%;min-height:200px;'>"
-                . "<div style='display:flex;justify-content:space-between;gap:12px;padding:4px 8px;font-size:12px;'>"
-                . '<strong>' . nagvismap_esc($title) . '</strong>'
-                . "<a href='{$url}' target='_blank' rel='noopener'>" . _('Open in NagVis') . '</a></div>'
-                . "<iframe src='{$url}' title='" . nagvismap_esc($title) . "' style='flex:1;width:100%;min-height:0;border:0;'></iframe>"
-                . '</div>';
+            $head = '<strong>' . nagvismap_esc($title) . "</strong><a href='" . nagvismap_esc($url)
+                  . "' target='_blank' rel='noopener'>" . _('Open in NagVis') . '</a>';
+            return nagvismap_frame($id, $head, '', $url, $settings, $title);
 
         case DASHLET_MODE_PREVIEW:
             return "<div style='padding:16px;text-align:center;background:#191919;border-radius:8px;color:#efefef;'>

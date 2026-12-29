@@ -168,7 +168,7 @@ check('maps are listed with titles', nagvismap_list($maps), array('dc1' => 'Data
 check('an unreadable folder is not an empty one', nagvismap_list($maps . '/none'), null);
 check('a map name cannot break out', nagvismap_settings(array('map' => "x' onload='1")), array('map' => '', 'zoom' => 'fill', 'header' => '0', 'hover' => '1'));
 check('nagvis address', nagvismap_url(array('nagvis_url' => '/nagvis/'), nagvismap_settings(array('map' => 'dc1'))),
-    '/nagvis/frontend/nagvis-js/index.php?mod=Map&act=view&show=dc1&header_menu=0&hover_menu=1&zoom=fill');
+    '/nagvis/frontend/nagvis-js/index.php?mod=Map&act=view&show=dc1&header_menu=0&hover_menu=1&zoom=100');
 check('bad settings fall back', cryptodash_settings(array('coins' => 'zzz', 'range' => '<x>')),
     array('coins' => array('BTC', 'ETH', 'SOL', 'DOGE'), 'range' => '30d', 'alerts' => 'all', 'theme' => 'dark'));
 foreach (array('cryptodash', 'cloudstatus', 'nagvismap') as $d) {

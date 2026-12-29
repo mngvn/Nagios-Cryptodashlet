@@ -1,5 +1,6 @@
 <?php
-/** All three dashlets on one page. ?theme=light for the light theme, ?config=1 for the settings forms. */
+/** All three dashlets on one page. ?theme=light for the light theme, ?config=1 for the settings forms,
+ *  ?nested=1 for a page whose inner boxes have no height. */
 require __DIR__ . '/nagiosxi/includes/common.inc.php';
 foreach (glob(__DIR__ . '/nagiosxi/includes/dashlets/*-dashlet/*-dashlet.inc.php') as $file) {
     require_once $file;
@@ -14,6 +15,7 @@ foreach ($GLOBALS['stub_dashlets'] as $name => $d) {
     } else {
         $w = isset($_GET['w']) ? (int) $_GET['w'] : $d[DASHLET_WIDTH];
         echo "<div style='display:inline-block;vertical-align:top;margin:8px;background:#fff;width:{$w}px;height:{$d[DASHLET_HEIGHT]}px'>",
-            $fn(DASHLET_MODE_INBOARD, 'd' . md5($name), $args), '</div>';
+            isset($_GET['nested']) ? '<div><div>' : '<div style="height:100%"><div style="height:100%">',
+            $fn(DASHLET_MODE_INBOARD, 'd' . md5($name), $args), '</div></div></div>';
     }
 }
