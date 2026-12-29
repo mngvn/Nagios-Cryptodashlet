@@ -1,0 +1,38 @@
+.cloudstatus {
+    --surface: #191919; --raised: #242424; --line: #383838; --text: #efefef; --muted: #9c9c9c; --link: #6aabf1;
+    --ok: #0aac23; --info: #338ced; --degraded: #fbb315; --outage: #dc3c3d; --unknown: #9c9c9c;
+    box-sizing: border-box; width: 100%; height: 100%; min-height: 200px;
+    display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: hidden;
+    border-radius: 8px; background: var(--surface); color: var(--text);
+    font: 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.cloudstatus-light {
+    --surface: #ffffff; --raised: #f4f4f4; --line: #dddddd; --text: #191919; --muted: #666666; --link: #1b64be;
+}
+.cloudstatus * { box-sizing: border-box; }
+.cloudstatus a { color: inherit; text-decoration: none; }
+.cloudstatus a:hover { text-decoration: underline; }
+.cloudstatus a:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+
+.cloudstatus .cs-head { font-size: 15px; font-weight: 600; flex-shrink: 0; }
+.cloudstatus .cs-warn { padding: 6px 8px; border: 1px solid var(--degraded); border-radius: 6px; flex-shrink: 0; }
+.cloudstatus .cs-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px;
+    flex: 0 1 auto; min-height: 48px; overflow-y: auto;
+}
+.cloudstatus .cs-tile {
+    display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px;
+    border: 1px solid var(--line); border-radius: 6px;
+}
+.cloudstatus .cs-tile div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cloudstatus .cs-tile small { display: block; font-size: 11px; color: var(--muted); }
+.cloudstatus .cs-icon { flex: none; width: 16px; height: 16px; }
+.cloudstatus .cs-level-outage.cs-tile { border-color: var(--outage); background: var(--raised); }
+.cloudstatus .cs-old { opacity: .5; }
+
+.cloudstatus .cs-list { flex: 1 1 0; min-height: 60px; overflow-y: auto; border-top: 1px solid var(--line); }
+.cloudstatus .cs-item { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cloudstatus .cs-item a { font-weight: 600; color: var(--link); }
+.cloudstatus .cs-update { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cloudstatus .cs-muted { color: var(--muted); }
+.cloudstatus .cs-foot { flex-shrink: 0; font-size: 11px; color: var(--muted); }

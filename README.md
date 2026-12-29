@@ -1,97 +1,90 @@
-# CryptoDash Dashlet for Nagios XI
-**Version 1.0.0**
+# Dashlets for Nagios XI
 
-A custom Nagios XI dashlet that overlays live cryptocurrency prices (30-day history)
-with your Nagios XI warning and critical alert counts on an interactive dual-axis chart.
+| Dashlet | What it shows |
+|---|---|
+| **CryptoDash** | Crypto prices alongside your open warning and critical alerts |
+| **Cloud Provider Outages** | Current downtime at AWS, Google Cloud, Azure and other large providers |
+| **NagVis Map** | A NagVis map of your choice, as its own dashlet |
 
----
+## Install
 
-## Features
-- Live 30-day price chart for BTC, ETH, DOGE, SOL
-- Dual Y-axis: coin price (left) + Nagios alert count (right)
-- Real-time KPI strip: current price, 24h % change, warning count, critical count
-- Top affected hosts list pulled directly from the XI API
-- Auto-refreshes every 60 seconds
-- Dark theme matching Nagios XI Neptune style
+1. Run `./build.sh`. It makes one zip per dashlet in `dist/`.
+2. In Nagios XI, open **Admin > Manage Dashlets** and upload the zips you want.
+3. For CryptoDash, add your API key (below). The other two need no setup.
+4. Add the dashlet to a dashboard. Its settings appear in the "add" dialog.
 
----
+To install by hand, copy a `*-dashlet` folder to
+`/usr/local/nagiosxi/html/includes/dashlets/` and make it readable by the web server.
 
-## Installation
+The XI server needs PHP's curl extension, and outbound HTTPS for CryptoDash and
+Cloud Provider Outages. Browsers need neither: everything is fetched by the XI server.
 
-### 1. Copy files
+### Upgrading from CryptoDash 1.0
+
+The files moved from the top of the repository into `cryptodash-dashlet/`, and the
+API key moved from `ajax.php` to `config.php`. Copy your key across after installing.
+
+## CryptoDash
+
+In `/usr/local/nagiosxi/html/includes/dashlets/cryptodash-dashlet/`:
+
 ```bash
-cp -r cryptodash-dashlet/ /usr/local/nagiosxi/html/includes/dashlets/
-chown -R nagios:nagios /usr/local/nagiosxi/html/includes/dashlets/cryptodash-dashlet/
+cp config.sample.php config.php
+chown root:apache config.php && chmod 640 config.php   # www-data on Debian and Ubuntu
 ```
 
-### 2. Set your API credentials
-Edit **ajax.php** (lines 11–12):
-```php
-$apiKey  = "YOUR_NAGIOS_XI_API_KEY_HERE";
-$baseUrl = "http://YOUR_NAGIOS_XI_IP/nagiosxi/api/v1/objects";
+Then set `xi_api_key`. **Everyone who can see the dashlet sees the alerts that key can
+see**, so use the key of a read-only user with suitable permissions. The key is never
+sent to the browser.
+
+- Settings: coins, time range (24h, 7d, 30d, 90d), whether to hide acknowledged and
+  in-downtime alerts, and theme.
+- Prices come from Coinbase, then Kraken if Coinbase fails. Neither needs a key.
+  CryptoCompare, used by 1.0, ended its free API in 2026.
+- The lower chart counts alerts that are open **now**, by when they started. It is not
+  a history of all past alerts.
+
+## Cloud Provider Outages
+
+Reads each provider's own public status feed: AWS, Google Cloud, Google Workspace,
+Azure, Cloudflare, Akamai, DigitalOcean, GitHub, Atlassian and OpenAI.
+
+- Settings: providers, AWS regions, all incidents or major outages only, and theme.
+- **Set the AWS regions you use.** AWS keeps some regional outages open for months, and
+  they otherwise keep AWS red.
+- A feed that cannot be read keeps its last answer, marked old, for 15 minutes and then
+  shows as **Unknown**, never as operational.
+- Providers can be slow to admit a problem. This shows what they report, not a test of
+  whether they work from your network.
+- Azure's feed has no severity. Azure posts only widespread problems there, so each one
+  counts as an outage.
+- To add any other Statuspage site, see `config.sample.php`.
+
+## NagVis Map
+
+Pick a map when you add the dashlet; add it again for each further map. Settings also
+cover size (fit or actual), hover details and the NagVis menu bar.
+
+- Maps are listed from `/usr/local/nagvis/etc/maps` and opened under `/nagvis`. If yours
+  differ, copy `config.sample.php` to `config.php` and change them.
+- If that folder is not readable by the web server, you can type the map's name instead.
+- NagVis's own login and permissions decide who can open a map. The list of map names is
+  not filtered, so anyone who can add the dashlet can see the names.
+
+## Behind a proxy
+
+Set `proxy` in the `config.php` of CryptoDash and Cloud Provider Outages.
+
+## Development
+
+```bash
+php tests/run.php                 # tests; no Nagios XI or network needed
+
+# all three dashlets on a pretend XI page
+php tests/stub/build.php /tmp/xi && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 -t /tmp/xi
+# then open http://localhost:8080/dashboard.php  (?theme=light, ?config=1)
 ```
-
-To find your API key: Nagios XI → Admin → API → API Key.
-
-The key stays on the server: ajax.php calls the XI API itself and passes the
-results to the dashlet, so the key is never sent to the browser. That also means
-`$baseUrl` must be reachable from the XI web server (for example
-`http://localhost/nagiosxi/api/v1/objects`), and PHP needs the curl extension,
-which XI installs by default.
-
-### 3. Register the dashlet (if not auto-detected)
-Nagios XI → Admin → Manage Dashlets → click **upload and install**.
-(Then zip and upload dashlet)
-
-### 4. Add to a Dashboard
-Go to any Dashboard → Edit → Add Dashlet → search "CryptoDash".
-
----
-
-## File Structure
-```
-cryptodash-dashlet/
-├── cryptodash-dashlet.inc.php   # Dashlet registration + mode handler
-├── ajax.php                     # AJAX endpoint: renders HTML + Chart.js widget
-└── README.md                    # This file
-```
-
----
-
-## Dependencies
-- **Chart.js 4.4** — loaded from CDN (cdn.jsdelivr.net) — no local install needed
-- **CryptoCompare public API** — free, no key required for histoday endpoint
-- **Nagios XI API** — internal, uses your XI API key
-
----
-
-## Customization
-
-| What | Where | How |
-|---|---|---|
-| Default coin | `ajax.php` | Change `let currentCoin = 'BTC'` |
-| Default alert type | `ajax.php` | Change `let currentAlertType = 'critical'` |
-| Refresh rate | `cryptodash-dashlet.inc.php` | Change `DASHLET_REFRESHRATE` (seconds) |
-| Add more coins | `ajax.php` | Add entry to the `COINS` object and add a `<button>` in the HTML |
-| API records limit | `ajax.php` | Change `records=5000` in the fetch URL |
-
----
-
-## Troubleshooting
-
-**Chart shows "--" for alerts**
-→ Check that `$apiKey` and `$baseUrl` in ajax.php are correct.
-→ Verify the XI API is accessible from the web server: `curl "http://YOUR_XI_IP/nagiosxi/api/v1/objects/servicestatus?apikey=YOUR_KEY&current_state=2"`
-
-**Crypto prices don't load**
-→ Your server may be blocking outbound requests to cryptocompare.com.  
-→ Check browser console (F12 → Console) for CORS or network errors.
-
-**Dashlet not appearing in the list**
-→ Run as root: `php /usr/local/nagiosxi/html/includes/dashlets/cryptodash-dashlet/cryptodash-dashlet.inc.php`  
-→ Then go to Admin → Manage Dashlets → Update Dashlets.
-
----
 
 ## License
-MIT License — Copyright (c) 2025
+
+MIT
