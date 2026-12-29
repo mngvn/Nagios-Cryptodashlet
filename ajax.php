@@ -25,11 +25,66 @@ $mode      = grab_request_var('mode', '');
 $container = grab_request_var('container', 'cryptodash_container');
 $container = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $container);
 
+if ($mode === 'services') {
+    cryptodash_send_services($apiKey, $baseUrl);
+    exit;
+}
+
 if ($mode !== 'getcontent') { exit; }
 
-$js_apiKey    = json_encode($apiKey);
-$js_baseUrl   = json_encode($baseUrl);
-$js_container = json_encode($container);
+/**
+ * Asks the XI API for the services in one state (1 = warning, 2 = critical)
+ * and passes the answer on as JSON.
+ *
+ * The call is made here, on the web server, so the API key never reaches the
+ * browser. Before this, the key was written into the page's JavaScript, where
+ * any signed-in XI user could read it in DevTools.
+ */
+function cryptodash_send_services($apiKey, $baseUrl)
+{
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+
+    $state = (string) grab_request_var('state', '');
+    if ($state !== '1' && $state !== '2') {
+        http_response_code(400);
+        echo json_encode(array('error' => 'state must be 1 (warning) or 2 (critical)'));
+        return;
+    }
+
+    $url = rtrim($baseUrl, '/') . '/servicestatus?' . http_build_query(array(
+        'apikey'        => $apiKey,
+        'current_state' => $state,
+        'records'       => 5000,
+    ));
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, array(
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 20,
+    ));
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+
+    if ($body === false || $code < 200 || $code >= 300) {
+        http_response_code(502);
+        // The URL holds the key, so it is never echoed back.
+        echo json_encode(array('error' => $body === false
+            ? 'Could not reach the XI API from the web server: ' . $err
+            : 'XI API answered HTTP ' . $code . ' (check $apiKey and $baseUrl in ajax.php)'));
+        return;
+    }
+
+    echo $body;
+}
+
+$servicesUrl  = get_base_url() . 'includes/dashlets/cryptodash-dashlet/ajax.php?'
+              . http_build_query(array('mode' => 'services', 'nsp' => get_nagios_session_protector_id()));
+$js_servicesUrl = json_encode($servicesUrl);
+$js_container   = json_encode($container);
 ?>
 <div id="<?php echo $container; ?>_root" style="
     font-family: 'Courier New', Courier, monospace;
@@ -151,9 +206,9 @@ $js_container = json_encode($container);
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script type="text/javascript">
 (function() {
-    var _apiKey  = <?php echo $js_apiKey; ?>;
-    var _baseUrl = <?php echo $js_baseUrl; ?>;
-    var _cid     = <?php echo $js_container; ?>;
+    // XI data comes through ajax.php itself, so the API key stays on the server.
+    var _servicesUrl = <?php echo $js_servicesUrl; ?>;
+    var _cid         = <?php echo $js_container; ?>;
 
     var COINS = {
         BTC:  { color: '#f0c040', sym: 'BTC' },
@@ -199,7 +254,11 @@ $js_container = json_encode($container);
 
     async function safeJSON(url) {
         var r = await fetch(url, { credentials: 'same-origin' });
-        if (!r.ok) throw new Error('HTTP ' + r.status + ' from XI API');
+        if (!r.ok) {
+            var msg = 'HTTP ' + r.status;
+            try { var j = await r.json(); if (j && j.error) msg = j.error; } catch (e) { /* not JSON */ }
+            throw new Error(msg);
+        }
         var txt = await r.text();
         if (txt.trim().startsWith('<')) throw new Error('XI returned HTML — check API key and baseUrl in ajax.php');
         return JSON.parse(txt);
@@ -339,8 +398,8 @@ $js_container = json_encode($container);
             chgEl.style.color = pctChange >= 0 ? '#3fb950' : '#f85149';
 
             // 2. Nagios XI — warning (state=1) and critical (state=2) in parallel
-            var warnUrl = _baseUrl + '/servicestatus?apikey=' + encodeURIComponent(_apiKey) + '&current_state=1&records=5000';
-            var critUrl = _baseUrl + '/servicestatus?apikey=' + encodeURIComponent(_apiKey) + '&current_state=2&records=5000';
+            var warnUrl = _servicesUrl + '&state=1';
+            var critUrl = _servicesUrl + '&state=2';
 
             var results = await Promise.all([
                 safeJSON(warnUrl).catch(function(e) { console.warn('[CryptoDash] Warning fetch failed:', e); return {}; }),
@@ -368,9 +427,11 @@ $js_container = json_encode($container);
             var warnSeries = bucketByDay(warnings,  isoKeys);
             var critSeries = bucketByDay(criticals, isoKeys);
             var coin   = COINS[currentCoin] || COINS.BTC;
+            // isoKeys are UTC calendar days. new Date('YYYY-MM-DD') is UTC midnight,
+            // and reading it back in local time put every label a day early in the US.
             var labels = isoKeys.map(function(iso) {
-                var d = new Date(iso);
-                return (d.getMonth() + 1) + '/' + d.getDate();
+                var p = iso.split('-');
+                return Number(p[1]) + '/' + Number(p[2]);
             });
 
             var datasets = [
@@ -384,7 +445,7 @@ $js_container = json_encode($container);
                     yAxisID: 'yPrice', order: 3,
                 },
                 {
-                    label: 'Warnings',
+                    label: 'Open warnings (by start day)',
                     data: warnSeries,
                     borderColor: '#f0883e',
                     backgroundColor: 'transparent',
@@ -394,7 +455,7 @@ $js_container = json_encode($container);
                     yAxisID: 'yAlert', order: 2,
                 },
                 {
-                    label: 'Criticals',
+                    label: 'Open criticals (by start day)',
                     data: critSeries,
                     borderColor: '#f85149',
                     backgroundColor: 'transparent',
@@ -430,7 +491,10 @@ $js_container = json_encode($container);
                                 titleColor: '#e6edf3', bodyColor: '#8b949e',
                                 callbacks: {
                                     label: function(context) {
-                                        if (context.datasetIndex === 0) return ' ' + coin.sym + ' ' + fmtUSD(context.parsed.y);
+                                        // Read the coin each time: this chart is built once, so a
+                                        // captured value would keep the first coin's symbol.
+                                        var shown = COINS[currentCoin] || COINS.BTC;
+                                        if (context.datasetIndex === 0) return ' ' + shown.sym + ' ' + fmtUSD(context.parsed.y);
                                         return ' ' + context.dataset.label + ': ' + context.parsed.y;
                                     }
                                 }

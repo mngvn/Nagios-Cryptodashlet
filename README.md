@@ -33,6 +33,12 @@ $baseUrl = "http://YOUR_NAGIOS_XI_IP/nagiosxi/api/v1/objects";
 
 To find your API key: Nagios XI → Admin → API → API Key.
 
+The key stays on the server: ajax.php calls the XI API itself and passes the
+results to the dashlet, so the key is never sent to the browser. That also means
+`$baseUrl` must be reachable from the XI web server (for example
+`http://localhost/nagiosxi/api/v1/objects`), and PHP needs the curl extension,
+which XI installs by default.
+
 ### 3. Register the dashlet (if not auto-detected)
 Nagios XI → Admin → Manage Dashlets → click **upload and install**.
 (Then zip and upload dashlet)
