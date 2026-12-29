@@ -9,6 +9,9 @@
     'use strict';
     if (window.NagVisMap) return;
 
+    var MIN_HEIGHT = 60;        // less than this is not a usable box
+    var DEFAULT_HEIGHT = 480;   // when nothing on the page gives the dashlet a height
+
     // Size of the map inside the frame; 'fluid' if it adapts by itself; null if not readable.
     function measure(frame) {
         var doc;
@@ -29,12 +32,27 @@
         return right > 20 && bottom > 20 ? { w: Math.ceil(right) + 2, h: Math.ceil(bottom) + 2 } : 'fluid';
     }
 
-    // The nearest ancestor with a height of its own: the box the user drags to resize.
-    function resizable(box) {
-        for (var n = box.parentElement; n && n !== document.body; n = n.parentElement) {
-            if (/px$/.test(n.style.height)) return n;
-        }
-        return null;
+    // Room below the top of the box inside an ancestor.
+    function roomIn(host, box) {
+        var css = getComputedStyle(host);
+        return Math.floor(host.getBoundingClientRect().bottom - box.getBoundingClientRect().top
+            - parseFloat(css.paddingBottom) - parseFloat(css.borderBottomWidth));
+    }
+
+    // The box that really limits the dashlet's height, however XI sets it: the
+    // nearest ancestor that does not grow when its content does.
+    function findHost(box) {
+        var chain = [], before, found = null, old = box.style.cssText;
+        for (var n = box.parentElement; n && n !== document.body; n = n.parentElement) chain.push(n);
+        before = chain.map(function (a) { return a.offsetHeight; });
+        box.style.flex = 'none';
+        box.style.height = box.offsetHeight + 3000 + 'px';
+        chain.some(function (a, i) {
+            if (a.offsetHeight === before[i] && roomIn(a, box) >= MIN_HEIGHT) found = a;
+            return found;
+        });
+        box.style.cssText = old;
+        return found;
     }
 
     function mount(id, cfg) {
@@ -42,15 +60,19 @@
         if (!box) return;
         var stage = box.querySelector('.nv-stage'), frame = stage.querySelector('iframe');
         var pick = box.querySelector('select'), note = box.querySelector('.nv-note');
-        var host = resizable(box), size = null, applied = '';
+        var host = null, size = null, applied = '';
+        var watcher = window.ResizeObserver ? new ResizeObserver(function () { fit(); }) : null;
 
         // height:100% has no effect if XI leaves a box in between without a height.
         function stretch() {
-            if (!host) return;
-            var h = host.getBoundingClientRect(), css = getComputedStyle(host);
-            var room = Math.floor(h.bottom - box.getBoundingClientRect().top
-                - parseFloat(css.paddingBottom) - parseFloat(css.borderBottomWidth));
-            if (room > 60 && Math.abs(room - box.offsetHeight) > 1) box.style.height = room + 'px';
+            if (!host || !host.contains(box) || roomIn(host, box) < MIN_HEIGHT) {
+                if (host && watcher) watcher.unobserve(host);
+                host = findHost(box);
+                if (host && watcher) watcher.observe(host);
+            }
+            var room = host ? roomIn(host, box) : DEFAULT_HEIGHT;
+            box.style.minHeight = '0';
+            if (Math.abs(room - box.offsetHeight) > 1) box.style.height = room + 'px';
         }
         function fit() {
             stretch();
@@ -71,19 +93,17 @@
         function check() {
             if (cfg.fit) {
                 var now = measure(frame);
-                if (now !== null) size = now;
+                if (now !== null) {
+                    size = now;
+                } else if (frame.src.indexOf('zoom=100') > 0) {
+                    // NagVis on another host cannot be measured: its own one-time fill is the best left.
+                    frame.src = frame.src.replace('zoom=100', 'zoom=fill');
+                }
             }
             fit();
         }
 
-        frame.addEventListener('load', function () {
-            // NagVis on another host cannot be measured: its own one-time fill is the best left.
-            if (cfg.fit && measure(frame) === null && frame.src.indexOf('zoom=100') > 0) {
-                frame.src = frame.src.replace('zoom=100', 'zoom=fill');
-                return;
-            }
-            check();
-        });
+        frame.addEventListener('load', check);
 
         if (pick) {
             var show = function () {
@@ -100,22 +120,16 @@
             try { pick.value = localStorage.getItem(id) || ''; } catch (e) { /* storage blocked */ }
             if (pick.selectedIndex < 0) pick.selectedIndex = 0;
             show();
-        } else {
-            frame.src = cfg.url;
         }
 
-        var watcher = window.ResizeObserver ? new ResizeObserver(fit) : null;
-        if (watcher) {
-            watcher.observe(stage);
-            if (host) watcher.observe(host);
-        }
+        if (watcher) watcher.observe(stage);
         // NagVis draws the map after its page has loaded, and changes it later too.
         var timer = setInterval(function () {
             if (document.body.contains(frame)) { check(); return; }
             clearInterval(timer);
             if (watcher) watcher.disconnect();
         }, 1000);
-        fit();
+        check();
     }
 
     window.NagVisMap = { mount: mount };

@@ -17,7 +17,7 @@ function nagvismap_dashlet_init()
 
     register_dashlet($name, array(
         DASHLET_NAME        => $name,
-        DASHLET_VERSION     => "1.1.0",
+        DASHLET_VERSION     => "1.1.1",
         DASHLET_DATE        => "2026-12-29",
         DASHLET_AUTHOR      => "Custom",
         DASHLET_DESCRIPTION => _("Shows a NagVis map of your choice. Add it once per map."),
@@ -121,20 +121,23 @@ function nagvismap_message($text)
     return "<div style='padding:16px;'>" . nagvismap_esc($text) . '</div>';
 }
 
-/** The dashlet's box: a header line and the map. nagvismap.js loads the map and fits it. */
+/**
+ * The dashlet's box: a header line and the map. nagvismap.js fits the map; the
+ * minimum height and the address here keep it visible even without the script.
+ */
 function nagvismap_frame($id, $head, $note, $url, $settings, $title)
 {
     $id = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $id);
     $box = ($id === '' ? 'nagvismap' : $id) . '_nv';
     $hex = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
     $mount = json_encode($box, $hex);
-    $options = json_encode(array('url' => $url, 'fit' => $settings['zoom'] === 'fill'), $hex);
-    $script = json_encode(get_base_url() . 'includes/dashlets/nagvismap-dashlet/nagvismap.js?v=1.1.0', $hex);
+    $options = json_encode(array('fit' => $settings['zoom'] === 'fill'), $hex);
+    $script = json_encode(get_base_url() . 'includes/dashlets/nagvismap-dashlet/nagvismap.js?v=1.1.1', $hex);
 
-    return "<div id='{$box}' style='display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;'>"
+    return "<div id='{$box}' style='display:flex;flex-direction:column;width:100%;height:100%;min-height:300px;overflow:hidden;'>"
         . "<div style='display:flex;flex:none;justify-content:space-between;gap:12px;padding:4px 8px;font-size:12px;'>{$head}</div>{$note}"
         . "<div class='nv-stage' style='position:relative;flex:1;min-height:0;overflow:hidden;'>"
-        . "<iframe title='" . nagvismap_esc($title) . "' style='position:absolute;top:0;left:0;width:100%;height:100%;border:0;transform-origin:0 0;'></iframe></div></div>
+        . '<iframe' . ($url === '' ? '' : " src='" . nagvismap_esc($url) . "'") . " title='" . nagvismap_esc($title) . "' style='position:absolute;top:0;left:0;width:100%;height:100%;border:0;transform-origin:0 0;'></iframe></div></div>
         <script type='text/javascript'>
         (function () {
             function go() { window.NagVisMap.mount({$mount}, {$options}); }
